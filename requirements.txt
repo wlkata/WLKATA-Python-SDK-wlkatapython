@@ -1,0 +1,5 @@
+pyserial>=3.5
+# Optional Bluetooth LE support
+# pip install "wlkatapython[ble]"
+# or
+# pip install "bleak>=0.22.0"

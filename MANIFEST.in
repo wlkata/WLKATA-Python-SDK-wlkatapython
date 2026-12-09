@@ -1,0 +1,15 @@
+include LICENSE
+include README.md
+include README_CN.md
+include requirements.txt
+include pyproject.toml
+recursive-include examples *.py *.md
+recursive-include img *.png *.jpg *.jpeg *.gif *.webp
+prune .idea
+prune dist
+prune build
+prune wlkatapython.egg-info
+prune G代码指令表
+exclude test.py
+exclude .dsh-probe.tmp
+global-exclude __pycache__ *.py[cod] *.egg-info .DS_Store
