@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate WLKATA Python SDK user manual 0.1.3 (md + docx) in legacy handbook style."""
+"""Generate WLKATA Python SDK user manual 1.0.0 (md + docx) in legacy handbook style."""
 
 from pathlib import Path
 
@@ -9,8 +9,8 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 OUT_DIR = Path(__file__).resolve().parent
-VERSION = "0.1.3"
-DOC_VER = "V0.1.3"
+VERSION = "1.0.0"
+DOC_VER = "V1.0.0"
 DATE = "2026/11/26"
 
 # ---------------------------------------------------------------------------
@@ -75,6 +75,9 @@ add_chapter("必读")
 add_para(
     f"如实现本手册所示的各种功能，本手册描述的 wlkatapython 版本为 {VERSION}。",
     "部分功能需配合多功能控制器；若机械臂直连上位机，个别接口可能不可用。",
+    "运动等待（wait_idle=True）：Mirobot / MT4 / E4 发完指令后不等 ok，直接查询状态直至 Idle；"
+    "MiroMax / Harobot / MS4220 仍为先等 ok，再等 Idle。"
+    "wait_idle=False 时运动 API 发完即返回（restart / GPIO 等直接 wait_ok 的路径除外）。",
     "建议将相关产品固件升级至官网发布的对应版本，可下载 Wlkata Studio / Wlkata Lab 进行升级。",
     "更多信息与驱动下载：https://www.wlkata.com/pages/download-center",
     "PyPI：https://pypi.org/project/wlkatapython/",
@@ -201,9 +204,10 @@ add_api(
     "创建 Mirobot 机械臂对象。",
     params=(
         "transport：传输实例；为 None 时默认 Uart()。\n"
-        "wait_idle：True 时运动类指令在收到 ok 后继续等待 Idle（阻塞）。\n"
+        "wait_idle：True 时运动类指令直接查询状态直至 Idle（不等 ok）；False 时发完即返回。\n"
         "debug：True 时输出收发 DEBUG 日志；运行中可用 set_debug(True/False)。\n"
-        "ok_timeout_ms / idle_timeout_ms：等待 ok / Idle 的超时（毫秒）。"
+        "ok_timeout_ms / idle_timeout_ms：等待超时（毫秒；本机型运动路径主要使用 idle_timeout_ms）。\n"
+        "备注：MT4 / E4 继承同一策略；MiroMax / Harobot / MS4220 仍为先等 ok 再等 Idle。"
     ),
     returns="Mirobot 实例",
     note="旧版 Mirobot_UART(block_flag, message_flag) + init(serial, adr) 已改为 transport + connect。",
@@ -245,8 +249,8 @@ add_api(
     "执行多功能控制器中的离线文件。",
     params="file_name：离线文件名。\nnum：False 执行一次，True 循环执行。\nidle_timeout_ms：可选。",
     returns="无",
-    ex_rs485_code=ex_rs485('robot.run_file("ceshi", False)'),
-    ex_uart_code=ex_uart('robot.run_file("ceshi", False)'),
+    ex_rs485_code=ex_rs485('robot.run_file("test", False)'),
+    ex_uart_code=ex_uart('robot.run_file("test", False)'),
 )
 
 add_api(
@@ -256,11 +260,11 @@ add_api(
     params="无",
     returns="无",
     note="旧版函数名 cancellation() 已更名为 cancel()。",
-    ex_rs485_code=ex_rs485('''robot.run_file("ceshi", True)
+    ex_rs485_code=ex_rs485('''robot.run_file("test", True)
 import time
 time.sleep(5)
 robot.cancel()'''),
-    ex_uart_code=ex_uart('''robot.run_file("ceshi", True)
+    ex_uart_code=ex_uart('''robot.run_file("test", True)
 import time
 time.sleep(5)
 robot.cancel()'''),
@@ -695,13 +699,14 @@ launch_gui("Mirobot")''',
 )
 
 # ===== 3 changelog style note =====
-add_chapter("3. 相对旧版 API 的主要变更（0.1.1 → 0.1.3）")
+add_chapter("3. 相对旧版 API 的主要变更（0.1.1 → 1.0.0）")
 add_bullets([
     "类名：Mirobot_UART / E4_UART / MT4_UART / Harobot_UART → Mirobot / E4 / MT4 / Harobot；新增 MiroMax",
     "连接：serial + init(port_obj, addr) → transport 注入 + connect(...)",
     "阻塞/打印：block_flag / message_flag → wait_idle / debug",
     "命名：writecoordinate→write_coordinate，cancellation→cancel，sendMsg→send_msg，getStatus→get_status，getmooe→get_mode 等",
     "新增：Wifi / BLE、设备扫描、类型化异常、统一 launch_gui",
+    "Mirobot / MT4 / E4：运动类指令不等 ok；wait_idle=True 时直接查询状态直至 Idle（MiroMax / Harobot / MS4220 仍先等 ok）",
 ])
 
 add_chapter("4. 联系方式")

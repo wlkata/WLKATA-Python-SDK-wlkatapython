@@ -1,8 +1,9 @@
 """WiFi TCP transport.
 
 Same host:port is shared across robots (refcount), for RS485-over-WiFi gateways.
+Documented for MiroMax (and MS4220 gateway use). Mirobot / MT4 / E4: UART / RS485 only.
 
-    robot = Mirobot(transport=Wifi(), wait_idle=True, debug=True)
+    robot = MiroMax(transport=Wifi(), wait_idle=True, debug=True)
     robot.connect("192.168.4.1")           # port 7676, address -1
     robot.connect("192.168.4.1", 7676)     # TCP port then bus address
     robot.connect("192.168.4.1", 7676, 1)  # TCP 7676, @1
@@ -11,6 +12,7 @@ Same host:port is shared across robots (refcount), for RS485-over-WiFi gateways.
 import socket
 import threading
 
+from wlkatapython.exceptions import TransportError
 from wlkatapython.log import _WIFI_LOGGER_NAME
 from wlkatapython.transport.base import SocketLineStream, TransportBase
 
@@ -78,7 +80,7 @@ class Wifi(TransportBase):
             "WiFi conn must be (host, port), 'host:port', or 'host'"
         )
 
-    def connect(self, conn, port=DEFAULT_PORT, address=-1, device=None, timeout=None):
+    def connect(self, conn, port=DEFAULT_PORT, address=-1, timeout=None, *, device=None):
         """Open or join a shared TCP connection; set bus ``@address``.
 
         Parameters
@@ -89,10 +91,10 @@ class Wifi(TransportBase):
             TCP port when ``conn`` is host-only (default 7676).
         address : int, optional
             Bus address (-1 = no ``@`` prefix).
-        device : str, optional
-            Label for log context.
         timeout : float, optional
             Override connect timeout (seconds).
+        device : str, optional
+            Label for log context (keyword-only).
 
         Returns
         -------
@@ -103,20 +105,49 @@ class Wifi(TransportBase):
         key = f"{host}:{resolved_port}"
         self.close()
         to = self.timeout if timeout is None else timeout
-        with _shared_tcp_guard:
-            entry = _shared_tcp.get(key)
-            if entry is not None and entry["sock"] is not None:
-                entry["refs"] += 1
-                self.stream = entry["stream"]
-                self._sock = entry["sock"]
-            else:
-                sock = socket.create_connection((host, resolved_port), timeout=to)
-                stream = SocketLineStream(sock)
-                _shared_tcp[key] = {"stream": stream, "sock": sock, "refs": 1}
-                self.stream = stream
-                self._sock = sock
-            self._shared_key = key
-            self._owned_share = True
+        try:
+            with _shared_tcp_guard:
+                entry = _shared_tcp.get(key)
+                stream = entry["stream"] if entry is not None else None
+                sock = entry["sock"] if entry is not None else None
+                alive = bool(sock is not None and stream is not None
+                             and getattr(stream, "alive", True))
+                if entry is not None and alive:
+                    entry["refs"] += 1
+                    self.stream = stream
+                    self._sock = sock
+                    self._io_lock = entry["io_lock"]
+                else:
+                    if entry is not None:
+                        try:
+                            entry["stream"].close()
+                        except Exception:
+                            pass
+                        try:
+                            entry["sock"].close()
+                        except Exception:
+                            pass
+                        _shared_tcp.pop(key, None)
+                    sock = socket.create_connection(
+                        (host, resolved_port), timeout=to
+                    )
+                    stream = SocketLineStream(sock)
+                    io_lock = threading.RLock()
+                    _shared_tcp[key] = {
+                        "stream": stream,
+                        "sock": sock,
+                        "refs": 1,
+                        "io_lock": io_lock,
+                    }
+                    self.stream = stream
+                    self._sock = sock
+                    self._io_lock = io_lock
+                self._shared_key = key
+                self._owned_share = True
+        except OSError as exc:
+            raise TransportError(
+                f"WiFi connect failed ({host}:{resolved_port}): {exc}"
+            ) from exc
         self._bind_context(f"tcp://{key}", address, device=device)
 
     def close(self):

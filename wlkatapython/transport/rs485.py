@@ -8,6 +8,7 @@ import threading
 
 import serial
 
+from wlkatapython.exceptions import ParameterError, TransportError
 from wlkatapython.log import _RS485_LOGGER_NAME
 from wlkatapython.transport.base import TransportBase
 from wlkatapython.transport.uart import (
@@ -54,11 +55,12 @@ class Rs485(TransportBase):
         address,
         baudrate=DEFAULT_BAUDRATE,
         timeout=None,
+        *,
         device=None,
     ):
         """Bind RS485 port and bus address (required).
 
-        Parameter order: port, address, baudrate, timeout, device.
+        Parameter order: port, address, baudrate, timeout; ``device`` is keyword-only.
 
         Parameters
         ----------
@@ -79,40 +81,58 @@ class Rs485(TransportBase):
         None
         """
         if address is None or int(address) < 0:
-            raise ValueError(
+            raise ParameterError(
                 "Rs485 requires bus address >= 0 "
                 "(e.g. connect('COM5', 1))"
             )
         address = int(address)
         self.baudrate = int(baudrate)
         self.close()
-        if isinstance(conn, serial.Serial):
-            self.stream = conn
-            self._owned_serial = False
-            self._shared_port_key = None
-            br = getattr(conn, "baudrate", None)
-            if br is not None:
-                self.baudrate = int(br)
-        elif isinstance(conn, (str, int)):
-            key = str(conn)
-            to = self.timeout if timeout is None else timeout
-            with _shared_ports_guard:
-                entry = _shared_ports.get(key)
-                if entry is not None and entry["serial"].is_open:
-                    entry["refs"] += 1
-                    self.stream = entry["serial"]
-                    self.baudrate = int(entry["serial"].baudrate)
-                else:
-                    ser = serial.Serial(key, self.baudrate, timeout=to)
-                    _shared_ports[key] = {"serial": ser, "refs": 1}
-                    self.stream = ser
-                self._owned_serial = True
-                self._shared_port_key = key
-        else:
-            raise TypeError(
-                "RS485 conn must be port name (str/int) or serial.Serial"
-            )
-        configure_serial_lines(self.stream)
+        try:
+            if isinstance(conn, serial.Serial):
+                self.stream = conn
+                self._owned_serial = False
+                self._shared_port_key = None
+                br = getattr(conn, "baudrate", None)
+                if br is not None:
+                    self.baudrate = int(br)
+            elif isinstance(conn, (str, int)):
+                key = str(conn)
+                to = self.timeout if timeout is None else timeout
+                with _shared_ports_guard:
+                    entry = _shared_ports.get(key)
+                    if entry is not None and entry["serial"].is_open:
+                        entry["refs"] += 1
+                        self.stream = entry["serial"]
+                        self.baudrate = int(entry["serial"].baudrate)
+                        self._io_lock = entry["io_lock"]
+                    else:
+                        ser = serial.Serial(key, self.baudrate, timeout=to)
+                        io_lock = threading.RLock()
+                        _shared_ports[key] = {
+                            "serial": ser,
+                            "refs": 1,
+                            "io_lock": io_lock,
+                        }
+                        self.stream = ser
+                        self._io_lock = io_lock
+                    self._owned_serial = True
+                    self._shared_port_key = key
+            else:
+                raise TypeError(
+                    "RS485 conn must be port name (str/int) or serial.Serial"
+                )
+        except (serial.SerialException, OSError, ValueError) as exc:
+            raise TransportError(f"RS485 connect failed: {exc}") from exc
+        # Only poke DTR/RTS when this instance opens the port (avoid bus glitch
+        # when a second robot joins a shared COM).
+        if self._owned_serial and (
+            self._shared_port_key is None
+            or _shared_ports.get(self._shared_port_key, {}).get("refs") == 1
+        ):
+            configure_serial_lines(self.stream)
+        elif not self._owned_serial:
+            configure_serial_lines(self.stream)
         port = getattr(self.stream, "port", str(conn))
         self._bind_context(port, address, device=device)
 

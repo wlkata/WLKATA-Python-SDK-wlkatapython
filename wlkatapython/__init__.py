@@ -3,7 +3,7 @@
 Swap transport only; robot control logic stays the same.
 
     from wlkatapython import (
-        Mirobot, Uart, Rs485, Wifi, Bluetooth,
+        Mirobot, MiroMax, Uart, Rs485, Wifi, Bluetooth,
     )
 
     # USB / UART (115200 baud, no bus address)
@@ -16,13 +16,12 @@ Swap transport only; robot control logic stays the same.
     arm.connect("COM5", 1)
     arm2.connect("COM5", 2)
 
-    # WiFi TCP: connect(host, port=7676, address=-1)
-    robot = Mirobot(transport=Wifi(), wait_idle=True, debug=True)
+    # WiFi / BLE: documented for MiroMax (not Mirobot / MT4 / E4)
+    robot = MiroMax(transport=Wifi(), wait_idle=True, debug=True)
     robot.connect("192.168.4.1")
     # robot.connect("192.168.4.1", 7676, 1)
 
-    # Bluetooth LE (default address=-1)
-    robot = Mirobot(transport=Bluetooth(), wait_idle=True, debug=True)
+    robot = MiroMax(transport=Bluetooth(), wait_idle=True, debug=True)
     robot.connect("AA:BB:CC:DD:EE:FF")
 """
 
@@ -32,6 +31,7 @@ from wlkatapython.exceptions import (
     StatusError,
     TimeoutError,
     TransportError,
+    WaitTimeoutError,
     WlkataError,
 )
 from wlkatapython.robots.harobot import Harobot
@@ -71,6 +71,7 @@ __all__ = [
     "Harobot",
     "MS4220",
     "WlkataError",
+    "WaitTimeoutError",
     "TimeoutError",
     "ProtocolError",
     "TransportError",
@@ -80,7 +81,7 @@ __all__ = [
     "RobotGui",
 ]
 
-__version__ = "0.1.3"
+__version__ = "1.0.0"
 
 
 def __getattr__(name):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate wlkatapython 0.1.3 user manual (Markdown + DOCX)."""
+"""Generate wlkatapython 1.0.0 user manual (Markdown + DOCX)."""
 from pathlib import Path
 
 from docx import Document
@@ -34,10 +34,14 @@ sections.append(
         1,
         "必读",
         [
-            "本手册对应 wlkatapython 版本为 0.1.3。\n\n"
+            "本手册对应 wlkatapython 版本为 1.0.0。\n\n"
             "换通信层只更换 transport，机型控制 API 保持一致。"
             "UART 直连地址为 -1；RS485 总线需设置 0~255 地址。"
             "WiFi / Bluetooth(BLE) 文档示例以 MiroMax 为主。\n\n"
+            "运动等待（wait_idle=True）："
+            "Mirobot / MT4 / E4 发完指令后不等 ok，直接查询状态直至 Idle；"
+            "MiroMax / Harobot / MS4220 仍为先等 ok，再等 Idle。"
+            "wait_idle=False 时运动 API 发完即返回（restart / GPIO 等直接 wait_ok 的路径除外）。\n\n"
             "部分功能需配合多功能控制器；若机械臂直连上位机，个别接口（如部分 GPIO、离线文件）可能不可用。\n\n"
             "下载与资料：https://www.wlkata.com/pages/download-center\n"
             "PyPI：https://pypi.org/project/wlkatapython/"
@@ -63,7 +67,7 @@ sections.append(
             "本模块基于 pyserial；蓝牙可选依赖 bleak（pip install \"wlkatapython[ble]\"）。\n\n"
             "推荐 Python 3.8 及以上。\n\n"
             "本手册对应模块版本：\n\n"
-            "wlkatapython 0.1.3\n"
+            "wlkatapython 1.0.0\n"
             "pyserial >= 3.5\n"
             "bleak >= 0.22.0（可选）\n\n"
             "类说明：\n\n"
@@ -141,11 +145,11 @@ sections.append(
             "Mirobot(transport=None, wait_idle=False, debug=False, ok_timeout_ms=None, idle_timeout_ms=None)",
             "创建 Mirobot 机械臂对象。",
             "transport：传输实例，默认 Uart()；"
-            "wait_idle：True 时运动类指令在收到 ok 后继续等待 Idle；"
+            "wait_idle：True 时运动类指令直接查询状态直至 Idle（不等 ok）；False 时发完即返回；"
             "debug：True 时输出收发 DEBUG 日志；"
-            "ok_timeout_ms / idle_timeout_ms：等待超时（毫秒）。",
+            "ok_timeout_ms / idle_timeout_ms：等待超时（毫秒；本机型运动路径主要使用 idle_timeout_ms）。",
             "Mirobot 对象",
-            "旧版 Mirobot_UART(block_flag, message_flag) 对应 wait_idle 与 debug。",
+            "MT4 / E4 继承同一等待策略。旧版 Mirobot_UART(block_flag, message_flag) 对应 wait_idle 与 debug。",
         ),
     )
 )
@@ -298,7 +302,7 @@ sections.append(
                     "from wlkatapython import Mirobot, Rs485\n\n"
                     "robot = Mirobot(transport=Rs485(), wait_idle=True, debug=True)\n"
                     "robot.connect(\"COM3\", 1)\n"
-                    "robot.run_file(\"ceshi\", False)\n"
+                    "robot.run_file(\"test\", False)\n"
                     "robot.close()",
                 ),
                 (
@@ -306,7 +310,7 @@ sections.append(
                     "from wlkatapython import Mirobot, Uart\n\n"
                     "robot = Mirobot(transport=Uart(), wait_idle=True, debug=True)\n"
                     "robot.connect(\"COM3\")\n"
-                    "robot.run_file(\"ceshi\", False)\n"
+                    "robot.run_file(\"test\", False)\n"
                     "robot.close()",
                 ),
             ],
@@ -331,7 +335,7 @@ sections.append(
                     "import time\n\n"
                     "robot = Mirobot(transport=Rs485(), wait_idle=True, debug=True)\n"
                     "robot.connect(\"COM3\", 1)\n"
-                    "robot.run_file(\"ceshi\", True)\n"
+                    "robot.run_file(\"test\", True)\n"
                     "time.sleep(5)\n"
                     "robot.cancel()\n"
                     "robot.close()",
@@ -342,7 +346,7 @@ sections.append(
                     "import time\n\n"
                     "robot = Mirobot(transport=Uart(), wait_idle=True, debug=True)\n"
                     "robot.connect(\"COM3\")\n"
-                    "robot.run_file(\"ceshi\", True)\n"
+                    "robot.run_file(\"test\", True)\n"
                     "time.sleep(5)\n"
                     "robot.cancel()\n"
                     "robot.close()",
@@ -720,7 +724,8 @@ sections.append(
         fn_block(
             "MiroMax(transport=None, wait_idle=False, debug=False, ...)",
             "创建 MiroMax 对象。支持 Uart / Rs485 / Wifi / BLE。",
-            "同 Mirobot 构造参数。",
+            "transport / debug / 超时参数含义同 Mirobot；"
+            "wait_idle：True 时运动类指令先等 ok，再查询状态直至 Idle（与 Mirobot/MT4/E4 不同）。",
             "MiroMax 对象",
         ),
     )
@@ -839,7 +844,7 @@ sections.append(
         fn_block(
             "MS4220(transport=None, wait_idle=False, debug=False, ...)",
             "创建步进电机控制器对象。默认 transport 为 Rs485()。",
-            "同通用构造参数。",
+            "wait_idle：True 时运动类指令先等 ok，再查询状态直至 Idle（与 Mirobot/MT4/E4 不同）。",
             "MS4220 对象",
         ),
     )
@@ -973,12 +978,12 @@ sections.append(
         1,
         "3. 旧版 API 对照（摘录）",
         [
-            "旧版（0.1.1 手册）对应到新版（0.1.3）的常用名称如下。",
+            "旧版（0.1.1 手册）对应到新版（1.0.0）的常用名称如下。",
             # special marker: comparison table rows
             (
                 "API_TABLE",
                 [
-                    ("旧版（0.1.1）", "新版（0.1.3）"),
+                    ("旧版（0.1.1）", "新版（1.0.0）"),
                     ("Mirobot_UART", "Mirobot"),
                     ("E4_UART / MT4_UART", "E4 / MT4"),
                     ("Harobot_UART", "Harobot"),
@@ -992,6 +997,10 @@ sections.append(
                     ("runFile", "run_file"),
                     ("pwmWrite", "pwm_write"),
                     ("Mirobot_Serial_GUI", "launch_gui / RobotGui"),
+                    (
+                        "运动后等 ok + Idle",
+                        "Mirobot/MT4/E4：仅查状态；MiroMax/Harobot/MS4220：先 ok 再 Idle",
+                    ),
                 ],
             ),
         ],
@@ -1056,7 +1065,7 @@ def write_markdown():
     md = [
         "# Python SDK 用户手册",
         "",
-        "> 技术开发文档  ·  文档版本 **V0.1.3**  ·  发布日期 **2026/11/26**  ·  对应软件 **wlkatapython 0.1.3**",
+        "> 技术开发文档  ·  文档版本 **V1.0.0**  ·  发布日期 **2026/11/26**  ·  对应软件 **wlkatapython 1.0.0**",
         "",
         "---",
         "",
@@ -1122,7 +1131,7 @@ def write_markdown():
                 md.extend(_format_prose_md(line))
             i += 1
 
-    path = out_dir / "WLKATA_Python_SDK用户手册_0.1.3.md"
+    path = out_dir / "WLKATA_Python_SDK用户手册_1.0.0.md"
     path.write_text("\n".join(md), encoding="utf-8")
     return path
 
@@ -1361,7 +1370,7 @@ def write_docx():
     # 页眉
     header = section.header.paragraphs[0]
     header.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = header.add_run("Python SDK 用户手册 | 技术开发文档 V0.1.3")
+    run = header.add_run("Python SDK 用户手册 | 技术开发文档 V1.0.0")
     _set_run_font(run, east_asia=FONT_SONG, size=SIZE_HEADER, color=RGBColor(0x66, 0x66, 0x66))
 
     # 页脚页码
@@ -1384,9 +1393,9 @@ def write_docx():
     for t in [
         "（技术开发文档）",
         "",
-        "文档版本：V0.1.3",
+        "文档版本：V1.0.0",
         "发布日期：2026/11/26",
-        "对应软件：wlkatapython 0.1.3",
+        "对应软件：wlkatapython 1.0.0",
     ]:
         p = doc.add_paragraph(t)
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -1449,11 +1458,11 @@ def write_docx():
                 _add_prose(doc, line)
             i += 1
 
-    path = out_dir / "WLKATA_Python_SDK用户手册_0.1.3.docx"
+    path = out_dir / "WLKATA_Python_SDK用户手册_1.0.0.docx"
     try:
         doc.save(str(path))
     except PermissionError:
-        path = out_dir / "WLKATA_Python_SDK用户手册_0.1.3_排版.docx"
+        path = out_dir / "WLKATA_Python_SDK用户手册_1.0.0_排版.docx"
         doc.save(str(path))
     return path
 

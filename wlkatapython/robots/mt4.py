@@ -18,12 +18,26 @@ class MT4(Mirobot):
     transport : optional
         Transport instance with send_msg / read_message / wait_ok, etc.
     wait_idle : bool
-        When True, motion commands wait until the robot reports Idle.
+        Same as Mirobot: poll Idle without waiting for ``ok`` (temporary).
     debug : bool
         Enable transport DEBUG I/O logs.
     """
 
     _gcode_key = "mt4"
+    _version_prefix_b = "MT4"
+    _ANGLE_KEYS = {
+        1: "angle_X",
+        2: "angle_Y",
+        3: "angle_Z",
+        4: "angle_A",
+        7: "angle_D",
+    }
+    _COORD_KEYS = {
+        1: "coordinate_X",
+        2: "coordinate_Y",
+        3: "coordinate_Z",
+        4: "coordinate_RX",
+    }
 
     def __init__(self, transport=None, wait_idle=False, debug=False,
                  ok_timeout_ms=None, idle_timeout_ms=None):
@@ -35,38 +49,6 @@ class MT4(Mirobot):
             idle_timeout_ms=idle_timeout_ms,
         )
         self.gc = get_gcode(self._gcode_key)
-
-    def homing(self, mode=8, idle_timeout_ms=None):
-        """Home the robot arm.
-
-        Parameters
-        ----------
-        mode : int, optional
-            Homing mode, default 8.
-        idle_timeout_ms : int, optional
-            Override Idle wait (ms); homing is slow, raise it if needed.
-
-        Returns
-        -------
-        None
-        """
-        self.mode = mode
-        self.send_msg(self._cmd_home(mode))
-        self.wait_ok_and_idle(idle_timeout_ms=idle_timeout_ms)
-
-    def zero(self):
-        """Move to the joint-space zero pose.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-        self.send_msg(self.gc["zero"])
-        self.wait_ok_and_idle()
 
     def write_coordinate(self, motion, position, x=None, y=None, z=None, a=None):
         """Cartesian motion control (4-axis MT4/E4).
@@ -114,8 +96,7 @@ class MT4(Mirobot):
             self.coordinate += f"A{a}"
 
         self.cmd = f"{self.gc['CoordMode']}{self.position}{self.motion}{self.coordinate}"
-        self.send_msg(self.cmd)
-        self.wait_ok_and_idle()
+        self._send_motion(self.cmd)
 
     def write_angle(self, position, joint1=None, joint2=None, joint3=None, joint4=None):
         """Joint angle motion control (4 axes).
@@ -152,77 +133,7 @@ class MT4(Mirobot):
 
         # Assemble full command
         self.cmd = f"{self.gc['AngleMode']}{self.position}{self.gc['AngleMotion']}{self.angle}"
-        self.send_msg(self.cmd)
-        self.wait_ok_and_idle()
-
-    def get_angle(self, num):
-        """Get one joint angle.
-
-        Parameters
-        ----------
-        num : int
-            Axis index 1–4 or 7 (expand).
-
-        Returns
-        -------
-        float or str
-            Joint angle in degrees, or error text if invalid.
-        """
-        self.num = num
-        self.get_status()
-        if num == 1:
-            return self.state_all["angle_X"]
-        elif num == 2:
-            return self.state_all["angle_Y"]
-        elif num == 3:
-            return self.state_all["angle_Z"]
-        elif num == 4:
-            return self.state_all["angle_A"]
-        elif num == 7:
-            return self.state_all["angle_D"]
-        else:
-            return "parameter error/参数错误"
-
-    def get_coordinate(self, num):
-        """Get one Cartesian coordinate component.
-
-        Parameters
-        ----------
-        num : int
-            1–3 XYZ, 4 RX.
-
-        Returns
-        -------
-        float or str
-            Coordinate value, or error text if invalid.
-        """
-        self.num = num
-        self.get_status()
-        if num == 1:
-            return self.state_all["coordinate_X"]
-        elif num == 2:
-            return self.state_all["coordinate_Y"]
-        elif num == 3:
-            return self.state_all["coordinate_Z"]
-        elif num == 4:
-            return self.state_all["coordinate_RX"]
-        else:
-            return "parameter error/参数错误"
-
-    def version(self):
-        """Read firmware version (UART only; not for RS485).
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        tuple or str
-            Two version lines, or a failure message.
-        """
-        return self._query_version_lines("EXbox", "E4", fail_message="查询失败")
-
+        self._send_motion(self.cmd)
 
 class E4(MT4):
     """
@@ -230,6 +141,7 @@ class E4(MT4):
     """
 
     _gcode_key = "e4"
+    _version_prefix_b = "E4"
 
 
 if __name__ == "__main__":

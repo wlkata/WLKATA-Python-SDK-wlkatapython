@@ -7,18 +7,30 @@ class WlkataError(Exception):
     """
 
 
-class TimeoutError(WlkataError):
+class WaitTimeoutError(WlkataError):
     """Timed out waiting for ok / Idle / a reply line.
     """
 
 
+# Backward-compatible alias. Prefer ``WaitTimeoutError`` in new code so
+# ``except TimeoutError`` is not confused with the builtin after
+# ``from wlkatapython import TimeoutError``.
+TimeoutError = WaitTimeoutError
+
+
 class ProtocolError(WlkataError):
-    """Device reported a protocol or firmware error code.
+    """Device replied with a protocol/firmware fault (e.g. line ``error`` / error codes).
+
+    Raised when the controller rejects a command or reports a protocol-level failure.
+    Not retried during Idle polling.
     """
 
 
 class TransportError(WlkataError):
-    """Transport not ready, connect failed, or I/O failed.
+    """Link-layer failure: not connected, connect failed, or stream I/O failed.
+
+    Distinct from ``ProtocolError`` (device understood the link but rejected the
+    command). Not retried during Idle polling.
     """
 
 

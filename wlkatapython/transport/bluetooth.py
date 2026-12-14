@@ -9,7 +9,8 @@ Notes
 
 Usage
 ----
-    robot = Mirobot(transport=Bluetooth(), wait_idle=True, debug=True)
+    # Documented for MiroMax. Mirobot / MT4 / E4: UART / RS485 only.
+    robot = MiroMax(transport=Bluetooth(), wait_idle=True, debug=True)
     robot.connect("wlkata_blt_ECF396")  # default address=-1
 """
 import asyncio
@@ -230,7 +231,7 @@ class Bluetooth(TransportBase):
             return partial[0], names
         return None, names
 
-    def connect(self, conn, address=-1, device=None):
+    def connect(self, conn, address=-1, *, device=None):
         """Connect by advertised name or MAC; retry scan/connect on failure.
 
         Parameters
@@ -240,7 +241,7 @@ class Bluetooth(TransportBase):
         address : int
             Default -1 (no ``@`` prefix); >=0 for RS485-style ``@address``.
         device : str, optional
-            Label for log context.
+            Label for log context (keyword-only).
 
         Returns
         -------
@@ -341,11 +342,19 @@ class Bluetooth(TransportBase):
                 )
                 if attempt < self.connect_retries:
                     time.sleep(self.retry_delay)
+        # All retries failed: stop the background loop to avoid thread leaks
+        if self._runner is not None:
+            try:
+                self._runner.stop()
+            except Exception:
+                pass
+            self._runner = None
         raise TransportError(
             f"BLE connect failed after {self.connect_retries} attempts "
             f"for {conn!r}. Last error: {last_error}. "
             f"Visible names: {last_names or '[]'}"
         )
+
     def close(self):
         """Disconnect BLE and stop the background event loop.
 
@@ -360,6 +369,11 @@ class Bluetooth(TransportBase):
         if self.stream is not None:
             try:
                 self.stream.close()
+            except Exception:
+                pass
+        elif self._runner is not None:
+            try:
+                self._runner.stop()
             except Exception:
                 pass
         self.stream = None

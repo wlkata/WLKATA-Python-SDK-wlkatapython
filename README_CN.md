@@ -12,7 +12,7 @@ WLKATA 机械臂及外设的 Python SDK。换通信层只换 `transport`，机�
 
 ## 重要说明
 
-本包通过 G-code 协议控制 WLKATA 系列产品（机械臂、滑轨、传送带等），通信支持 **UART / RS485**；**WiFi / Bluetooth(BLE)** 暂仅在文档中面向 **MiroMax**。部分功能需配合**多功能控制器**；若机械臂直连上位机，个别接口可能不可用。
+本包通过 G-code 协议控制 WLKATA 系列产品（机械臂、滑轨、传送带等）。**Mirobot / MT4 / E4** 对用户仅提供 **UART / RS485**（不提供 WiFi / BLE）；**WiFi / Bluetooth(BLE)** 面向 **MiroMax**。部分功能需配合**多功能控制器**；若机械臂直连上位机，个别接口可能不可用。
 
 ## 支持设备
 
@@ -66,9 +66,9 @@ robot.close()
 | 参数 | 说明 |
 |---|---|
 | `transport` | 传输实例；`None` 时默认 `Uart()` |
-| `wait_idle=True` | 运动类指令在收到 `ok` 后继续等待 `Idle`（阻塞） |
+| `wait_idle=True` | 运动类指令阻塞等待 `Idle`（各机型流程见下） |
 | `debug=True` | 输出收发 DEBUG 日志；也可运行时 `set_debug(True)` |
-| `ok_timeout_ms` / `idle_timeout_ms` | 默认等 ok / Idle 超时（毫秒） |
+| `ok_timeout_ms` / `idle_timeout_ms` | 默认等 ok / **Idle 停滞超时**（毫秒；轴角/位姿仍在变化时会重置） |
 
 ```python
 robot = MiroMax(transport=Uart(), wait_idle=True, debug=True)
@@ -109,36 +109,45 @@ logging.basicConfig(
 
 ### 状态查询与错误处理
 
-`get_status()` **成功时返回字典**（状态、关节角、笛卡尔坐标等）。
+`get_status()` **成功时返回字典**。失败抛出类型化异常：`TimeoutError` / `StatusError` / `TransportError` 等。
 
-失败抛出类型化异常：`TimeoutError` / `StatusError` / `TransportError` 等（见 `wlkatapython.exceptions`）。
+- **`get_status()` / `get_angle` / `get_coordinate` / `get_pump`**：一律发 `?`，解析完整 `<...>`
+- **Mirobot / MT4 / E4 的 `get_state()` / `wait_until_idle`**：发 `o103`，回文 `State,Idle,1` + `ok`（只取运动状态）
 
 ```python
 from wlkatapython import TimeoutError, StatusError
 
 try:
-    status = robot.get_status()
+    status = robot.get_status()  # ?
     print(status["state"], status["coordinate_X"])
+    print(robot.get_state())     # Mirobot 族: o103
 except (TimeoutError, StatusError) as e:
     print("查询失败:", e)
 ```
 
-指令流程（内部）：`send_msg` → `wait_ok()` → `wait_until_idle()`（`wait_idle=True` 时）。
+`wait_idle=True` 时运动类指令的内部等待流程：
+
+| 机型 | 内部流程 |
+|---|---|
+| **Mirobot / MT4 / E4** | `send_msg` → `wait_until_idle()`（**暂不等 `ok`**，直接用 `o103` 查状态） |
+| **MiroMax / Harobot / MS4220** | `send_msg` → `wait_ok()` → `wait_until_idle()` |
+
+`wait_idle=False` 时，运动 API 在 `send_msg` 后立即返回（`restart` / GPIO 等仍直接调用 `wait_ok()` 的路径除外）。
 
 ### 通用基类方法 RobotBase
 
-| 方法 Method | 中文说明 | English Description |
-|---|---|---|
-| `connect(conn, *args, **kwargs)` | 按 transport 建立连接 | Connect via injected transport |
-| `close()` | 释放连接 | Close transport |
-| `send_msg(string)` | 发送 G-code（RS485 自动加 @地址） | Send G-code command |
-| `wait_ok(timeout_ms)` | 轮询等待 `ok` | Poll until `ok` |
-| `wait_until_idle(timeout_ms)` | 阻塞等待 Idle | Wait until Idle |
-| `wait_ok_and_idle(...)` | 先等 ok 再等 Idle | Wait ok then Idle |
-| `set_debug(flag)` | 开关收发日志 | Toggle I/O logging |
-| `set_wait_idle(flag)` | 设置是否阻塞等待运动完成 | Set blocking motion flag |
-| `set_address(addr)` | 不重连，仅改总线地址 | Change bus address |
-| `get_status()` / `get_state()` | 状态查询 | Status query |
+| 方法 | 说明 |
+|---|---|
+| `connect(conn, *args, **kwargs)` | 按 transport 建立连接 |
+| `close()` | 释放连接 |
+| `send_msg(string)` | 发送 G-code（RS485 自动加 @地址） |
+| `wait_ok(timeout_ms)` | 轮询等待 `ok` |
+| `wait_until_idle(timeout_ms)` | 阻塞等待 Idle |
+| `wait_ok_and_idle(...)` | 先等 ok 再等 Idle（Mirobot 族 `homing` 单独跳过 ok） |
+| `set_debug(flag)` | 开关收发日志 |
+| `set_wait_idle(flag)` | 设置是否阻塞等待运动完成 |
+| `set_address(addr)` | 不重连，仅改总线地址 |
+| `get_status()` / `get_state()` | 状态查询 |
 
 ## Mirobot 接线图（RS485）
 
@@ -162,7 +171,7 @@ from wlkatapython import Mirobot, Rs485
 
 robot = Mirobot(transport=Rs485(), wait_idle=True, debug=True)
 robot.connect("COM3", 1)
-robot.run_file("ceshi", num=False)  # False=单次，True=循环
+robot.run_file("test", num=False)  # False=单次，True=循环
 robot.close()
 ```
 
@@ -172,7 +181,7 @@ from wlkatapython import Mirobot, Rs485
 
 robot = Mirobot(transport=Rs485(), wait_idle=True, debug=True)
 robot.connect("COM3", 1)
-robot.run_file("ceshi", num=True)
+robot.run_file("test", num=True)
 time.sleep(5)
 robot.cancel()
 robot.close()
@@ -290,29 +299,29 @@ status = robot.get_status()
 robot.close()
 ```
 
-### Harobot 方法说明 / Harobot API
+### Harobot 方法说明
 
-| 方法 Method | 中文说明 | English Description | 示例 Example |
-|---|---|---|---|
-| `connect(...)` | 按 transport 连接 | Connect via transport | `robot.connect("COM3")` |
-| `restart()` | 重启机械臂 | Restart the arm | `robot.restart()` |
-| `homing(mode=8)` | 回零 | Homing | `robot.homing()` |
-| `run_file(name, num)` | 执行离线文件；num=True 循环 | Run offline file | `robot.run_file("ceshi", False)` |
-| `cancel()` | 停止当前运动 | Cancel motion | `robot.cancel()` |
-| `gripper(num, pin=0)` | 夹爪：0关 1开 2半开 | Gripper | `robot.gripper(1)` |
-| `pump(num, pin=0)` | 气泵：0关 1开 2半功率 | Pump | `robot.pump(1)` |
-| `pwm_write(num, pin=0)` | PWM 输出 0~100 | PWM output | `robot.pwm_write(50)` |
-| `zero()` | 角度模式回零点 | Move to zero | `robot.zero()` |
-| `write_coordinate(motion, position, x,y,z,a,b,c)` | 笛卡尔；motion 0快/1直线；position 0绝对/1增量 | Cartesian motion | `robot.write_coordinate(0, 0, x=220)` |
-| `speed(num)` | 速度 0~100 | Set speed | `robot.speed(50)` |
-| `write_angle(position, joint1~7)` | 关节运动 | Joint motion | `robot.write_angle(0, joint1=70)` |
-| `write_expand(motion, position, d)` | 第 7 轴扩展 | 7th-axis move | `robot.write_expand(0, 0, 10)` |
-| `write_delay(num)` | 延时（秒） | Dwell | `robot.write_delay(2)` |
-| `get_status()` | 完整状态 dict | Full status dict | `robot.get_status()` |
-| `get_state()` | 状态字符串 | State string | `robot.get_state()` |
-| `get_angle(num)` | 指定轴角度 | Joint angle | `robot.get_angle(1)` |
-| `get_coordinate(num)` | 末端坐标分量 | Cartesian component | `robot.get_coordinate(1)` |
-| `set_debug(flag)` | 开关 I/O 日志 | Toggle I/O log | `robot.set_debug(True)` |
+| 方法 | 说明 | 示例 |
+|---|---|---|
+| `connect(...)` | 按 transport 连接 | `robot.connect("COM3")` |
+| `restart()` | 重启机械臂 | `robot.restart()` |
+| `homing(mode=8)` | 回零 | `robot.homing()` |
+| `run_file(name, num)` | 执行离线文件；num=True 循环 | `robot.run_file("test", False)` |
+| `cancel()` | 停止当前运动 | `robot.cancel()` |
+| `gripper(num, pin=0)` | 夹爪：0关 1开 2半开 | `robot.gripper(1)` |
+| `pump(num, pin=0)` | 气泵：0关 1开 2半功率 | `robot.pump(1)` |
+| `pwm_write(num, pin=0)` | PWM 输出 0~100 | `robot.pwm_write(50)` |
+| `zero()` | 角度模式回零点 | `robot.zero()` |
+| `write_coordinate(motion, position, x,y,z,a,b,c)` | 笛卡尔；motion 0快/1直线；position 0绝对/1增量 | `robot.write_coordinate(0, 0, x=220)` |
+| `speed(num)` | 速度 0~100 | `robot.speed(50)` |
+| `write_angle(position, joint1~7)` | 关节运动 | `robot.write_angle(0, joint1=70)` |
+| `write_expand(motion, position, d)` | 第 7 轴扩展 | `robot.write_expand(0, 0, 10)` |
+| `write_delay(num)` | 延时（秒） | `robot.write_delay(2)` |
+| `get_status()` | 完整状态 dict | `robot.get_status()` |
+| `get_state()` | 状态字符串 | `robot.get_state()` |
+| `get_angle(num)` | 指定轴角度 | `robot.get_angle(1)` |
+| `get_coordinate(num)` | 末端坐标分量 | `robot.get_coordinate(1)` |
+| `set_debug(flag)` | 开关 I/O 日志 | `robot.set_debug(True)` |
 
 ## MiroMax 使用说明
 
@@ -333,28 +342,28 @@ print(status["state"], status["coordinate_X"])
 robot.close()
 ```
 
-### MiroMax 方法说明 / MiroMax API
+### MiroMax 方法说明
 
-| 方法 Method | 中文说明 | English Description | 示例 Example |
-|---|---|---|---|
-| `connect(...)` | 按 transport 连接 | Connect via transport | `robot.connect("COM8")` |
-| `homing(mode=8)` | 回零；mode=8 发 `$h` | Homing; mode=8 sends `$h` | `robot.homing()` |
-| `run_file(name, num)` | 执行离线文件 | Run offline file | `robot.run_file("ceshi", False)` |
-| `cancel()` | 暂停后停止（`!`→Hold:0→`%`） | Pause then stop | `robot.cancel()` |
-| `pump_suction(num, pin=10)` | 气动吸盘：1 吸 100 / 0 断电 | Vacuum cup | `robot.pump_suction(1)` |
-| `pump_gripper(num, pin=10)` | 气动夹爪：1 开 75 / 2 关 25 / 0 断电 | Pneumatic gripper | `robot.pump_gripper(1)` |
-| `pump_soft_gripper(num, pin=10)` | 柔爪（同气动夹爪） | Soft gripper | `robot.pump_soft_gripper(1)` |
-| `gripper(num, pin=20, speed=5)` | 电动夹爪 IO20–23；速度 1–5 | Electric gripper | `robot.gripper(1, 20, 5)` |
-| `auto_swap_end_effector(num)` | 快换 IO24：0 开 / 1 关 | Auto tool-changer | `robot.auto_swap_end_effector(0)` |
-| `pwm_write(num, pin=10)` | PWM；pin 10/11 等 | PWM output | `robot.pwm_write(50)` |
-| `zero()` | 角度模式回零点 | Move to zero | `robot.zero()` |
-| `write_coordinate(...)` | 笛卡尔运动 | Cartesian motion | `robot.write_coordinate(0, 0, x=220)` |
-| `speed(num)` | 速度 0~100 | Set speed | `robot.speed(50)` |
-| `write_angle(...)` | 关节运动 | Joint motion | `robot.write_angle(0, joint1=70)` |
-| `write_expand(...)` | 第 7 轴扩展 | 7th-axis move | `robot.write_expand(0, 0, 10)` |
-| `write_delay(num)` | 延时（秒） | Dwell | `robot.write_delay(2)` |
-| `get_status()` / `get_state()` | 状态查询 | Status query | `robot.get_status()` |
-| `get_angle(num)` / `get_coordinate(num)` | 轴角 / 坐标 | Angle / pose | `robot.get_angle(1)` |
+| 方法 | 说明 | 示例 |
+|---|---|---|
+| `connect(...)` | 按 transport 连接 | `robot.connect("COM8")` |
+| `homing(mode=8)` | 回零；mode=8 发 `$h` | `robot.homing()` |
+| `run_file(name, num)` | 执行离线文件 | `robot.run_file("test", False)` |
+| `cancel()` | 暂停后停止（`!`→Hold:0→`%`） | `robot.cancel()` |
+| `pump_suction(num, pin=10)` | 气动吸盘：1 吸 100 / 0 断电 | `robot.pump_suction(1)` |
+| `pump_gripper(num, pin=10)` | 气动夹爪：1 开 75 / 2 关 25 / 0 断电 | `robot.pump_gripper(1)` |
+| `pump_soft_gripper(num, pin=10)` | 柔爪（同气动夹爪） | `robot.pump_soft_gripper(1)` |
+| `gripper(num, pin=20, speed=5)` | 电动夹爪 IO20–23；速度 1–5 | `robot.gripper(1, 20, 5)` |
+| `auto_swap_end_effector(num)` | 快换 IO24：0 开 / 1 关 | `robot.auto_swap_end_effector(0)` |
+| `pwm_write(num, pin=10)` | PWM；pin 10/11 等 | `robot.pwm_write(50)` |
+| `zero()` | 角度模式回零点 | `robot.zero()` |
+| `write_coordinate(...)` | 笛卡尔运动 | `robot.write_coordinate(0, 0, x=220)` |
+| `speed(num)` | 速度 0~100 | `robot.speed(50)` |
+| `write_angle(...)` | 关节运动 | `robot.write_angle(0, joint1=70)` |
+| `write_expand(...)` | 第 7 轴扩展 | `robot.write_expand(0, 0, 10)` |
+| `write_delay(num)` | 延时（秒） | `robot.write_delay(2)` |
+| `get_status()` / `get_state()` | 状态查询 | `robot.get_status()` |
+| `get_angle(num)` / `get_coordinate(num)` | 轴角 / 坐标 | `robot.get_angle(1)` |
 
 **串口参数**：UART 115200 / 地址 `-1`；RS485 38400 / 地址 `>=0`；WiFi 默认端口 `7676`。
 
@@ -382,14 +391,17 @@ motor.close()
 
 完整示例见 `examples/`（索引 `examples/README.md`）。
 
-## 版本更新（0.1.3）
+## 版本更新（1.0.0）
 
+- 首个稳定主版本（由 0.1.3 升为 1.0.0）
 - transport 注入：`Uart` / `Rs485` / `Wifi` / `Bluetooth`（别名 `BLE`）
 - 默认：RS485 波特率 `38400`，WiFi TCP `7676`，BLE 特征默认 FFE1
 - `Uart.scan` / `Rs485.scan` / `Wifi.scan` / `BLE.scan` 自动发现设备
 - MiroMax：气动三函数、电动夹爪、自动快换、`cancel`（Hold:0 流程）
-- 类型化异常：`TimeoutError` / `StatusError` / `TransportError` 等
+- 类型化异常：`WaitTimeoutError`（别名 `TimeoutError`）/ `StatusError` / `TransportError` 等
 - 统一 GUI：`launch_gui("Mirobot")`
+- Mirobot / MT4 / E4：运动类指令先等 `ok` 再查 Idle；仅 `homing` 不等 `ok`、直接查状态
+- Mirobot / MT4 / E4 / Harobot：对用户仅 UART/RS485；状态数值解析为 float
 
 ## 联系方式
 

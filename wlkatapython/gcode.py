@@ -62,10 +62,13 @@ COMMON = {
 }
 
 # Mirobot: Cartesian M20 + G00/G01/G05; joint M21 + G00
+# query "?" = full pose for get_status / get_angle / ...
+# query_state "o103" = motion state only for get_state / wait_until_idle
 mirobot_gcode = _merge(
     COMMON,
     {
         "zero": "M21 G90 G00 X0 Y0 Z0 A0 B0 C0",
+        "query_state": "o103",
     },
 )
 
@@ -78,7 +81,7 @@ mt4_gcode = _merge(
         "HomeFallback": "$h",  # other modes use $h
     },
 )
-e4_gcode = mt4_gcode
+e4_gcode = dict(mt4_gcode)
 
 # MiroMax/Harobot: Cartesian G07/G01 (no M20); joint G09 / MiroMax
 # Fast stays G00 for write_expand; Cartesian rapid uses PTP
@@ -123,9 +126,11 @@ wlkata_gcode = COMMON
 
 
 def get_gcode(model: str) -> dict:
-    """Return gcode dict for a robot model name (lowercase key).
+    """Return a **copy** of the gcode dict for a robot model name.
+
+    Callers may mutate the returned mapping without affecting other robots.
     """
     key = model.lower()
     if key not in GCODE:
         raise KeyError(f"Unknown robot model gcode: {model!r}; choose from {sorted(GCODE)}")
-    return GCODE[key]
+    return dict(GCODE[key])

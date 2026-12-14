@@ -12,7 +12,7 @@ Python SDK for WLKATA robotic arms and peripherals. Swap `transport` only; robot
 
 ## IMPORTANT
 
-This package uses G-code over **UART / RS485**; **WiFi / Bluetooth (BLE)** are documented for **MiroMax** only for now. Some features require a **multi-function controller**; when the arm is connected directly to a PC, certain APIs may not work.
+This package uses G-code to control WLKATA products. **Mirobot / MT4 / E4** expose **UART / RS485** only to users (no WiFi / BLE); **WiFi / Bluetooth (BLE)** are for **MiroMax**. Some features require a **multi-function controller**; when the arm is connected directly to a PC, certain APIs may not work.
 
 ## Supported Devices
 
@@ -60,9 +60,9 @@ robot.close()
 | Flag | Description |
 |---|---|
 | `transport` | Transport instance; default `Uart()` |
-| `wait_idle=True` | After `ok`, wait until `Idle` |
+| `wait_idle=True` | Block until `Idle` after motion (see flow below) |
 | `debug=True` | Log I/O at DEBUG; or `set_debug(True)` |
-| `ok_timeout_ms` / `idle_timeout_ms` | Default ok / Idle timeouts (ms) |
+| `ok_timeout_ms` / `idle_timeout_ms` | Default ok / **Idle stall** timeouts (ms; resets while angles/pose still change) |
 
 ### Device Scan
 
@@ -85,18 +85,28 @@ Loggers: `wlkatapython.uart` / `rs485` / `wifi` / `bluetooth`. With `debug=True`
 
 `get_status()` returns a dict on success. On failure it raises typed exceptions (`TimeoutError`, `StatusError`, `TransportError`, ...).
 
-Internal flow: `send_msg` → `wait_ok()` → `wait_until_idle()` (when `wait_idle=True`).
+- **`get_status` / `get_angle` / `get_coordinate` / `get_pump`**: always send `?` (full `<...>` pose)
+- **Mirobot / MT4 / E4 `get_state` / `wait_until_idle`**: send `o103`, reply `State,Idle,1` then `ok`
+
+Motion wait flow when `wait_idle=True`:
+
+| Models | Internal flow |
+|---|---|
+| **Mirobot / MT4 / E4** | `send_msg` → `wait_until_idle()` (**temporarily skips `ok`**; state via `o103`) |
+| **MiroMax / Harobot / MS4220** | `send_msg` → `wait_ok()` → `wait_until_idle()` |
+
+When `wait_idle=False`, motion APIs return right after `send_msg` (except paths that call `wait_ok()` directly, e.g. `restart` / GPIO).
 
 ### RobotBase API
 
-| Method | English Description | 中文说明 |
-|---|---|---|
-| `connect(conn, *args, **kwargs)` | Connect via injected transport | 建立连接 |
-| `close()` | Close transport | 关闭连接 |
-| `send_msg(string)` | Send G-code (RS485 adds @address) | 发送指令 |
-| `wait_ok` / `wait_until_idle` / `wait_ok_and_idle` | Protocol waits | 协议等待 |
-| `set_debug` / `set_wait_idle` / `set_address` | Runtime options | 运行时选项 |
-| `get_status` / `get_state` | Status query | 状态查询 |
+| Method | Description |
+|---|---|
+| `connect(conn, *args, **kwargs)` | Connect via injected transport |
+| `close()` | Close transport |
+| `send_msg(string)` | Send G-code (RS485 adds @address) |
+| `wait_ok` / `wait_until_idle` / `wait_ok_and_idle` | Protocol waits (`homing` on Mirobot/MT4/E4 skips `ok`) |
+| `set_debug` / `set_wait_idle` / `set_address` | Runtime options |
+| `get_status` / `get_state` | Status query |
 
 ## Mirobot Wiring Diagram (RS485)
 
@@ -213,16 +223,16 @@ robot.write_coordinate(0, 0, x=220)
 robot.close()
 ```
 
-### Harobot API / Harobot 方法说明
+### Harobot API
 
-| Method | English Description | 中文说明 | Example |
-|---|---|---|---|
-| `connect(...)` | Connect via transport | 连接 | `robot.connect("COM3")` |
-| `homing(mode=8)` | Homing | 回零 | `robot.homing()` |
-| `run_file(name, num)` | Run offline file | 离线文件 | `robot.run_file("ceshi", False)` |
-| `gripper` / `pump` / `pwm_write` | End effector | 末端 | `robot.gripper(1)` |
-| `write_coordinate` / `write_angle` | Cartesian / joint | 坐标 / 轴角 | `robot.write_coordinate(0, 0, x=220)` |
-| `get_status` / `get_state` / `get_angle` / `get_coordinate` | Status | 状态查询 | `robot.get_status()` |
+| Method | Description | Example |
+|---|---|---|
+| `connect(...)` | Connect via transport | `robot.connect("COM3")` |
+| `homing(mode=8)` | Homing | `robot.homing()` |
+| `run_file(name, num)` | Run offline file | `robot.run_file("test", False)` |
+| `gripper` / `pump` / `pwm_write` | End effector | `robot.gripper(1)` |
+| `write_coordinate` / `write_angle` | Cartesian / joint | `robot.write_coordinate(0, 0, x=220)` |
+| `get_status` / `get_state` / `get_angle` / `get_coordinate` | Status | `robot.get_status()` |
 
 ## MiroMax Usage
 
@@ -239,15 +249,15 @@ robot.auto_swap_end_effector(0)
 robot.close()
 ```
 
-### MiroMax API / MiroMax 方法说明
+### MiroMax API
 
-| Method | English Description | 中文说明 | Example |
-|---|---|---|---|
-| `pump_suction` / `pump_gripper` / `pump_soft_gripper` | Pneumatic EE | 气动末端 | `robot.pump_suction(1)` |
-| `gripper(num, pin, speed)` | Electric gripper IO 20–23 | 电动夹爪 | `robot.gripper(1, 20, 5)` |
-| `auto_swap_end_effector(num)` | Tool-changer IO 24 | 自动快换 | `robot.auto_swap_end_effector(0)` |
-| `cancel()` | Pause then stop | 暂停后停止 | `robot.cancel()` |
-| `write_coordinate` / `write_angle` | Cartesian / joint | 坐标 / 轴角 | `robot.write_coordinate(0, 0, x=220)` |
+| Method | Description | Example |
+|---|---|---|
+| `pump_suction` / `pump_gripper` / `pump_soft_gripper` | Pneumatic EE | `robot.pump_suction(1)` |
+| `gripper(num, pin, speed)` | Electric gripper IO 20–23 | `robot.gripper(1, 20, 5)` |
+| `auto_swap_end_effector(num)` | Tool-changer IO 24 | `robot.auto_swap_end_effector(0)` |
+| `cancel()` | Pause then stop | `robot.cancel()` |
+| `write_coordinate` / `write_angle` | Cartesian / joint | `robot.write_coordinate(0, 0, x=220)` |
 
 **Serial**: UART 115200 / addr `-1`; RS485 38400 / addr `>=0`; WiFi TCP default `7676`.
 
@@ -273,13 +283,17 @@ motor.close()
 
 See `examples/` and `examples/README.md` for full samples.
 
-## Changelog (0.1.3)
+## Changelog (1.0.0)
 
+- First stable major release (formerly 0.1.3)
 - Transport injection: `Uart` / `Rs485` / `Wifi` / `Bluetooth` (alias `BLE`)
 - Defaults: RS485 baud `38400`, WiFi TCP `7676`, BLE GATT FFE1
 - Device scan: `Uart.scan` / `Rs485.scan` / `Wifi.scan` / `BLE.scan`
 - MiroMax pneumatic trio, electric gripper, auto tool-changer, Hold:0 cancel flow
-- Typed exceptions; unified `launch_gui`
+- Typed exceptions: `WaitTimeoutError` (alias `TimeoutError`), `StatusError`, …
+- Unified `launch_gui`
+- Mirobot / MT4 / E4: motion APIs wait for `ok` then Idle; only `homing` skips `ok` and polls status
+- Mirobot / MT4 / E4 / Harobot: UART/RS485 only for users; status numerics parsed as float
 
 ## Contact
 

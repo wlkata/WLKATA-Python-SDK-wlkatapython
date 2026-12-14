@@ -66,6 +66,10 @@ _AXES_XYZA_D = [
     ("D", "angle_D", "D"),
 ]
 
+# Mirobot family: UART / RS485 only (no WiFi / BLE for users)
+_LINKS_SERIAL_ONLY = (LINK_SERIAL,)
+_LINKS_ALL = LINK_MODES
+
 MODEL_CONFIG = {
     "Mirobot": {
         "cls": Mirobot,
@@ -73,6 +77,7 @@ MODEL_CONFIG = {
         "ee": "simple",
         "axes": _AXES_XYZABC_D,
         "joints": _JOINTS_6,
+        "links": _LINKS_SERIAL_ONLY,
     },
     "MiroMax": {
         "cls": MiroMax,
@@ -80,6 +85,7 @@ MODEL_CONFIG = {
         "ee": "pin",
         "axes": _AXES_XYZABC_D,
         "joints": _JOINTS_7,
+        "links": _LINKS_ALL,
     },
     "Harobot": {
         "cls": Harobot,
@@ -87,6 +93,7 @@ MODEL_CONFIG = {
         "ee": "simple",
         "axes": _AXES_XYZABC_D,
         "joints": _JOINTS_7,
+        "links": _LINKS_SERIAL_ONLY,
     },
     "MT4": {
         "cls": MT4,
@@ -94,6 +101,7 @@ MODEL_CONFIG = {
         "ee": "simple",
         "axes": _AXES_XYZA_D,
         "joints": _JOINTS_4,
+        "links": _LINKS_SERIAL_ONLY,
     },
     "E4": {
         "cls": E4,
@@ -101,6 +109,7 @@ MODEL_CONFIG = {
         "ee": "simple",
         "axes": _AXES_XYZA_D,
         "joints": _JOINTS_4,
+        "links": _LINKS_SERIAL_ONLY,
     },
 }
 
@@ -448,11 +457,12 @@ class RobotGui:
         lbl_link.pack(side="left")
         self._ui["link"] = lbl_link
         self.link_combo = ttk.Combobox(
-            left, width=9, values=list(LINK_MODES), state="readonly"
+            left, width=9, values=list(self._allowed_links()), state="readonly"
         )
         self.link_combo.set(self.link_mode)
         self.link_combo.pack(side="left", padx=(4, 8))
         self.link_combo.bind("<<ComboboxSelected>>", self._on_link_change)
+        self._sync_link_combo()
 
         lbl_port = ttk.Label(left, text=self._t("port"))
         lbl_port.pack(side="left")
@@ -887,6 +897,19 @@ class RobotGui:
                 pass
         self.model_combo.configure(state="disabled" if enabled else "readonly")
 
+    def _allowed_links(self):
+        """Link modes allowed for the current model (Mirobot family: Serial only)."""
+        return MODEL_CONFIG[self.model_name].get("links", LINK_MODES)
+
+    def _sync_link_combo(self):
+        """Refresh link dropdown for current model; fall back to Serial if needed."""
+        allowed = self._allowed_links()
+        self.link_combo.configure(values=list(allowed))
+        if self.link_mode not in allowed:
+            self.link_mode = LINK_SERIAL
+        self.link_combo.set(self.link_mode)
+        self._apply_link_ui()
+
     def _on_model_change(self, _event=None):
         """Combo selection: rebuild axes/joints/EE for new model"""
         name = self.model_combo.get()
@@ -895,6 +918,7 @@ class RobotGui:
         self.model_name = name
         self.root.title(f"WLKATA GUI — {self.model_name}")
         self.baud_combo.set(MODEL_CONFIG[name]["baud"])
+        self._sync_link_combo()
         self._rebuild_axes()
         self._rebuild_joints()
         self._show_jog_panel(self._jog_mode)
@@ -905,7 +929,7 @@ class RobotGui:
         """Switch Serial / WiFi / Bluetooth connect fields.
         """
         mode = self.link_combo.get()
-        if mode not in LINK_MODES:
+        if mode not in self._allowed_links():
             return
         self.link_mode = mode
         self._apply_link_ui()

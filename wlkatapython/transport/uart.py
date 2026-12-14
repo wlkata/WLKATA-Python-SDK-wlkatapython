@@ -6,6 +6,7 @@ For RS485 multi-drop use ``Rs485``.
 
 import serial
 
+from wlkatapython.exceptions import TransportError
 from wlkatapython.log import _UART_LOGGER_NAME
 from wlkatapython.transport.base import TransportBase
 
@@ -57,11 +58,12 @@ class Uart(TransportBase):
         address=-1,
         baudrate=None,
         timeout=None,
+        *,
         device=None,
     ):
         """Open USB/UART port. Address is always -1 (no ``@`` prefix).
 
-        Parameter order: port, address, baudrate, timeout, device.
+        Parameter order: port, address, baudrate, timeout; ``device`` is keyword-only.
 
         Parameters
         ----------
@@ -81,27 +83,34 @@ class Uart(TransportBase):
         None
         """
         if address != -1:
-            raise ValueError(
+            from wlkatapython.exceptions import ParameterError
+
+            raise ParameterError(
                 "Uart does not use bus address; use Rs485 "
                 "for RS485 multi-drop (e.g. connect('COM5', 1))"
             )
         if baudrate is not None:
             self.baudrate = int(baudrate)
         self.close()
-        if isinstance(conn, serial.Serial):
-            self.stream = conn
-            self._owned_serial = False
-            br = getattr(conn, "baudrate", None)
-            if br is not None:
-                self.baudrate = int(br)
-        elif isinstance(conn, (str, int)):
-            to = self.timeout if timeout is None else timeout
-            self.stream = serial.Serial(str(conn), self.baudrate, timeout=to)
-            self._owned_serial = True
-        else:
-            raise TypeError(
-                "UART conn must be port name (str/int) or serial.Serial"
-            )
+        try:
+            if isinstance(conn, serial.Serial):
+                self.stream = conn
+                self._owned_serial = False
+                br = getattr(conn, "baudrate", None)
+                if br is not None:
+                    self.baudrate = int(br)
+            elif isinstance(conn, (str, int)):
+                to = self.timeout if timeout is None else timeout
+                self.stream = serial.Serial(
+                    str(conn), self.baudrate, timeout=to
+                )
+                self._owned_serial = True
+            else:
+                raise TypeError(
+                    "UART conn must be port name (str/int) or serial.Serial"
+                )
+        except (serial.SerialException, OSError, ValueError) as exc:
+            raise TransportError(f"UART connect failed: {exc}") from exc
         configure_serial_lines(self.stream)
         port = getattr(self.stream, "port", str(conn))
         self._bind_context(port, -1, device=device)

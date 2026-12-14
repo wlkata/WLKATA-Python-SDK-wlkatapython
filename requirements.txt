@@ -3,3 +3,6 @@ pyserial>=3.5
 # pip install "wlkatapython[ble]"
 # or
 # pip install "bleak>=0.22.0"
+# Dev / tests
+# pip install -e ".[dev]"
+# pytest

@@ -3,21 +3,11 @@
 
 import time
 
-from wlkatapython.exceptions import (
-    ParameterError,
-    ProtocolError,
-    StatusError,
-    TimeoutError,
-    TransportError,
-)
+from wlkatapython.exceptions import ParameterError
 from wlkatapython.gcode import get_gcode
 from wlkatapython.robots.base import RobotBase
 from wlkatapython.status import empty_ms4220_state, parse_ms4220_status
-from wlkatapython.transport.base import (
-    IDLE_POLL_S,
-    IDLE_READ_RETRIES,
-    STATUS_POST_DELAY_S,
-)
+from wlkatapython.transport.base import STATUS_POST_DELAY_S
 from wlkatapython.transport.rs485 import Rs485
 from wlkatapython.transport.wifi import DEFAULT_PORT as WIFI_DEFAULT_PORT
 from wlkatapython.transport.wifi import Wifi
@@ -53,7 +43,7 @@ class MS4220(RobotBase):
     transport : optional
         ``Rs485`` (default) or ``Wifi`` for a serial-server gateway.
     wait_idle : bool
-        Wait until Idle after motion when True.
+        When True, motion commands wait for ``ok`` then poll until Idle.
     debug : bool
         Enable transport DEBUG I/O logs.
     """
@@ -78,10 +68,10 @@ class MS4220(RobotBase):
         """Connect via current transport.
 
         **Rs485 (default)** — bus address required at connect
-            connect(port, address, baudrate=38400, timeout=None, device=None)
+            connect(port, address, baudrate=38400, timeout=None, *, device=None)
 
         **Wifi gateway** — TCP port first; address optional (use ``set_address`` later)
-            connect(host, tcp_port=7676, address=-1)
+            connect(host, tcp_port=7676, address=-1, *, device=None)
             connect(host, tcp_port, address)
 
         Parameters
@@ -107,6 +97,8 @@ class MS4220(RobotBase):
             return
 
         # Rs485: port, address, baudrate, timeout, device
+        # Pass device only via kwargs so RobotBase can inject class name when
+        # omitted; never pass a positional None (conflicts with that inject).
         address = kwargs.pop("address", None)
         baudrate = kwargs.pop("baudrate", DEFAULT_BAUDRATE)
         timeout = kwargs.pop("timeout", None)
@@ -124,12 +116,13 @@ class MS4220(RobotBase):
                 "MS4220 on Rs485 requires bus address >= 0 "
                 "(e.g. connect('COM5', 10))"
             )
+        if device is not None:
+            kwargs["device"] = device
         super().connect(
             conn,
             int(address),
             int(baudrate),
             timeout,
-            device,
             **kwargs,
         )
 
@@ -141,9 +134,10 @@ class MS4220(RobotBase):
         ok_timeout_ms : int, optional
             Override ok wait (ms) for the restart ack.
         """
-        self.send_msg(self.gc["Restart"])
-        time.sleep(0.5)
-        self.wait_ok(ok_timeout_ms)
+        with self.transport.transaction():
+            self.send_msg(self.gc["Restart"])
+            time.sleep(0.5)
+            self.wait_ok(ok_timeout_ms)
 
     def homing(self, idle_timeout_ms=None):
         """Home the stepper.
@@ -151,11 +145,13 @@ class MS4220(RobotBase):
         Parameters
         ----------
         idle_timeout_ms : int, optional
-            Override Idle wait (ms).
+            Override Idle stall wait (ms).
         """
-        self.send_msg(self.gc["HomeFallback"])
-        time.sleep(0.5)
-        self.wait_ok_and_idle(idle_timeout_ms=idle_timeout_ms)
+        with self.transport.transaction():
+            self.send_msg(self.gc["HomeFallback"])
+            time.sleep(0.5)
+            self._after_send_wire()
+        self.wait_until_idle(idle_timeout_ms)
 
     def move_position(self, position, num, speed=50):
         """Move to absolute or relative position.
@@ -175,11 +171,13 @@ class MS4220(RobotBase):
         """
         speed = max(0, min(100, speed))
         mode = self.gc["abs"] if position == 0 else self.gc["rel"]
-        self.send_msg(f"{mode} {self.gc['Linear']} E{num} F{speed}")
-        self.wait_ok_and_idle()
+        self._send_motion(f"{mode} {self.gc['Linear']} E{num} F{speed}")
 
     def move_speed(self, num):
         """Continuous jog speed (-100…100).
+
+        Only waits for ``ok`` (not Idle): continuous motion does not become
+        Idle until a later stop/home/position command.
 
         Parameters
         ----------
@@ -191,8 +189,7 @@ class MS4220(RobotBase):
         None
         """
         num = max(-100, min(100, num))
-        self.send_msg(f"{self.gc['continue']} F{num}")
-        self.wait_ok_and_idle()
+        self._send_wait_ok(f"{self.gc['continue']} F{num}")
 
     def get_status(self):
         """Query MS4220 status via ``?``.
@@ -234,63 +231,11 @@ class MS4220(RobotBase):
         int
             Sensor value; unknown name falls back to S0.
         """
-        key = str(name).capitalize()
+        key = str(name).upper()
         self.get_status()
         if key in ("S0", "S1", "S2"):
             return self.state_all[key]
-        return self.state_all["S0"]
-
-    def wait_until_idle(self, timeout_ms=None, alarm_raises=False):
-        """Wait until three consecutive Idle readings (MS4220).
-
-        Transient read errors are tolerated up to ``IDLE_READ_RETRIES`` consecutive
-        times so one bad line on a shared RS485 bus does not abort the wait.
-
-        Parameters
-        ----------
-        timeout_ms : int, optional
-            Idle wait timeout (ms); ``None`` uses the robot default.
-        alarm_raises : bool
-            True: raise ``StatusError`` on Alarm/Hold. False (default): return False. / True：Alarm
-
-        Returns
-        -------
-        bool
-            True when three consecutive Idle.
-        """
-        if not self._wait_idle:
-            return True
-        if timeout_ms is None:
-            timeout_ms = self._idle_timeout_ms
-        deadline = time.time() + timeout_ms / 1000.0
-        failures = 0
-        while time.time() < deadline:
-            try:
-                s1 = self.get_state()
-                time.sleep(0.1)
-                s2 = self.get_state()
-                time.sleep(0.1)
-                s3 = self.get_state()
-                failures = 0
-            except (StatusError, ProtocolError, TimeoutError, TransportError):
-                failures += 1
-                if failures >= IDLE_READ_RETRIES:
-                    raise
-                time.sleep(IDLE_POLL_S)
-                continue
-            time.sleep(0.1)
-            if s1 == s2 == s3 == "Idle":
-                return True
-            for s in (s1, s2, s3):
-                if s == "Offline":
-                    self._log_status(s)
-                    raise StatusError(f"MS4220 status: {s}")
-                if s in ("Alarm", "Hold"):
-                    self._log_status(s)
-                    if alarm_raises:
-                        raise StatusError(f"MS4220 status: {s}")
-                    return False
-        raise TimeoutError("Timeout waiting for Idle")
+        raise ParameterError(f"get_sensor: unknown sensor {name!r}; use S0/S1/S2")
 
 
 if __name__ == "__main__":

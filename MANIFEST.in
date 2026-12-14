@@ -9,7 +9,10 @@ prune .idea
 prune dist
 prune build
 prune wlkatapython.egg-info
-prune G代码指令表
+prune Gcode
+prune docs
+prune scripts
+prune tests
 exclude test.py
 exclude .dsh-probe.tmp
 global-exclude __pycache__ *.py[cod] *.egg-info .DS_Store
