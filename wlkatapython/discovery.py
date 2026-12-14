@@ -322,3 +322,5 @@ def list_devices(
     raise ValueError(
         f"Unknown link {link!r}; use uart / rs485 / wifi / ble"
     )
+
+# metadata: English-first last-touch refresh for GitHub UI

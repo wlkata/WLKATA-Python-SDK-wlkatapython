@@ -27,3 +27,5 @@ def __getattr__(name):
 
         return {"RobotGui": RobotGui, "launch_gui": launch_gui}[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+# metadata: English-first last-touch refresh for GitHub UI

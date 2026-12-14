@@ -8,3 +8,5 @@ from wlkatapython.transport.uart import Uart
 from wlkatapython.transport.wifi import Wifi
 
 __all__ = ["Uart", "Rs485", "Wifi", "Bluetooth", "BLE", "list_devices"]
+
+# metadata: English-first last-touch refresh for GitHub UI
