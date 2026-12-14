@@ -1,6 +1,6 @@
-"""MiroMax + RS485 公开 API 走查。
+"""MiroMax + RS485 public API walkthrough.
 
-改 ``PORT`` / ``ADDRESS`` 后整文件运行。默认波特率 38400。
+Edit ``PORT`` / ``ADDRESS`` then run the whole file. Default baud 38400.
 """
 
 from wlkatapython import MiroMax, Rs485

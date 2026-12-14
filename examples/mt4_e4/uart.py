@@ -1,6 +1,6 @@
-"""MT4 / E4 + UART 公开 API 走查（四轴）。
+"""MT4 / E4 + UART public API walkthrough (4-axis).
 
-改 ``PORT``；需要 MT4 时把构造改成 ``MT4(...)``。默认波特率 115200。
+Edit ``PORT``; use ``MT4(...)`` instead if you need MT4. Default baud 115200.
 """
 
 from wlkatapython import E4, MT4, Uart

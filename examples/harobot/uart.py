@@ -1,7 +1,7 @@
-"""Harobot + UART 公开 API 走查（仅 UART/RS485，无 WiFi/BLE）。
+"""Harobot + UART public API walkthrough (UART/RS485 only; no WiFi/BLE).
 
-改 ``PORT`` 后整文件运行。默认波特率 115200。
-气动用 ``pump`` / ``gripper``（与 MiroMax 的 pump_* 不同）。
+Edit ``PORT`` then run the whole file. Default baud 115200.
+Pneumatics use ``pump`` / ``gripper`` (different from MiroMax ``pump_*`` APIs).
 """
 
 from wlkatapython import Harobot, Uart
@@ -13,7 +13,7 @@ arm = Harobot(transport=Uart(), wait_idle=True, debug=True)
 try:
     arm.connect(PORT)
 
-    # Harobot.homing 会先 restart 再回零
+    # Harobot.homing restarts, then homes
     arm.homing(mode=8)
     arm.zero()
     arm.speed(50)

@@ -1,7 +1,7 @@
-"""MiroMax + Bluetooth LE 公开 API 走查（需 ``pip install bleak``）。
+"""MiroMax + Bluetooth LE public API walkthrough (requires ``pip install bleak``).
 
-``Bluetooth`` 与 ``BLE`` 为同一类。改 ``NAME_OR_MAC`` 后整文件运行。
-``BLE.scan()`` 列出广播名 ``ExBox-*``。
+``Bluetooth`` and ``BLE`` are the same class. Edit ``NAME_OR_MAC`` then run the whole file.
+``BLE.scan()`` lists advertised names ``ExBox-*``.
 """
 
 from wlkatapython import BLE, MiroMax

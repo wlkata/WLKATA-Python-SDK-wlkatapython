@@ -1,8 +1,8 @@
-"""Mirobot + UART 公开 API 走查。
+"""Mirobot + UART public API walkthrough.
 
-改 ``PORT`` 后整文件运行。默认波特率 115200，地址固定 -1。
-``Uart.scan()`` 按 VID ``303A`` / PID ``1001`` 找口。
-坐标 / 文件名按现场改；无多功能控制器时可注释 GPIO。
+Edit ``PORT`` then run the whole file. Default baud 115200; address fixed at -1.
+``Uart.scan()`` looks for VID ``303A`` / PID ``1001``.
+Adjust coordinates / filenames for your setup; comment out GPIO if you have no multi-function controller.
 """
 
 from wlkatapython import Mirobot, Uart
@@ -18,8 +18,8 @@ try:
     robot.connect(PORT)
     # robot.connect(PORT, -1, 115200, 1.0)
 
-    # --- 运动
-    # robot.restart()  # o100；按需打开
+    # --- motion
+    # robot.restart()  # o100; enable if needed
     robot.homing(mode=8)
     robot.zero()
     robot.speed(50)
@@ -30,18 +30,18 @@ try:
     robot.write_delay(1)
     # robot.cancel()
 
-    # --- 末端
+    # --- end effector
     robot.gripper(1)
     robot.gripper(0)
     robot.pump(1)
     robot.pump(0)
     robot.pwm_write(500)
 
-    # --- 离线文件
+    # --- offline files
     # robot.run_file("test12", num=False)
     # robot.run_file("demo", num=True)
 
-    # --- 状态：get_state=o103；完整位姿 get_status=? 
+    # --- state: get_state=o103; full pose get_status=?
     print("state:", robot.get_state())
     print("status:", robot.get_status())
     print("angle1:", robot.get_angle(1))
@@ -50,21 +50,21 @@ try:
     print("mode:", robot.get_mode())
     print("version:", robot.version())
 
-    # --- 辅助
+    # --- helpers
     robot.set_wait_idle(True)
     robot.set_debug(True)
     robot.send_msg("?")
     robot.wait_until_idle()
     robot.settle(0.5)
 
-    # --- GPIO（多功能控制器）
+    # --- GPIO (multi-function controller)
     # robot.gpio_init()
     # robot.gpio_mode_write("D1", 1)
     # print("gpio mode:", robot.gpio_mode_read("D1"))
 finally:
     robot.close()
 
-# 上下文管理器：退出 with 时自动 close
+# context manager: auto-close on leaving with
 # with Mirobot(transport=Uart(), wait_idle=True, debug=True) as arm:
 #     arm.connect(PORT)
 #     print(arm.get_state())

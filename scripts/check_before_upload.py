@@ -25,8 +25,8 @@ def main() -> int:
     pytest = shutil.which("pytest")
     if pytest is None:
         print(
-            "⚠️  未找到 pytest。请先: pip install -e \".[dev]\"\n"
-            "⚠️  尚未通过冒烟/单元测试，请谨慎上传到 PyPI。",
+            "WARNING: pytest not found. Install first: pip install -e \".[dev]\"\n"
+            "WARNING: smoke/unit tests have not passed — be careful uploading to PyPI.",
             file=sys.stderr,
         )
         return 1
@@ -35,13 +35,13 @@ def main() -> int:
     proc = subprocess.run([pytest], cwd=ROOT)
     if proc.returncode != 0:
         print(
-            "\n⚠️  冒烟/单元测试未通过，请谨慎上传到 PyPI。"
-            " 修复后再运行: python scripts/check_before_upload.py",
+            "\nWARNING: smoke/unit tests failed — do not upload to PyPI yet."
+            " Fix issues, then re-run: python scripts/check_before_upload.py",
             file=sys.stderr,
         )
         return 1
 
-    print("\n✓ 测试通过。可按规则1升版本后打包上传 PyPI。")
+    print("\nOK: tests passed. Bump version (Rule 1), then build and upload to PyPI.")
     return 0
 
 

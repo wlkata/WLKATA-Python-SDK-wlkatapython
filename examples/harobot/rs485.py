@@ -1,6 +1,6 @@
-"""Harobot + RS485 公开 API 走查（仅 UART/RS485，无 WiFi/BLE）。
+"""Harobot + RS485 public API walkthrough (UART/RS485 only; no WiFi/BLE).
 
-改 ``PORT`` / ``ADDRESS`` 后整文件运行。默认波特率 38400。
+Edit ``PORT`` / ``ADDRESS`` then run the whole file. Default baud 38400.
 """
 
 from wlkatapython import Harobot, Rs485

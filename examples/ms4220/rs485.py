@@ -1,7 +1,7 @@
-"""MS4220 + RS485 公开 API 走查（步进驱动直连）。
+"""MS4220 + RS485 public API walkthrough (stepper driver direct).
 
-改 ``PORT`` / ``ADDRESS`` 后整文件运行。默认波特率 38400。
-经 WiFi 网关与机械臂共总线见 ``wifi_gateway.py``。
+Edit ``PORT`` / ``ADDRESS`` then run the whole file. Default baud 38400.
+For a shared WiFi serial gateway with an arm, see ``wifi_gateway.py``.
 """
 
 import time
@@ -17,10 +17,10 @@ try:
     motor.connect(PORT, ADDRESS)
 
     # motor.homing()
-    motor.move_position(0, 5000, speed=100)  # 0 绝对 G90
-    motor.move_position(1, -100, speed=50)  # 1 相对 G91
+    motor.move_position(0, 5000, speed=100)  # 0 absolute G90
+    motor.move_position(1, -100, speed=50)  # 1 relative G91
 
-    motor.move_speed(50)  # 连续点动只等 ok，不等 Idle
+    motor.move_speed(50)  # continuous jog waits ok only, not Idle
     time.sleep(2)
     motor.move_speed(-50)
     time.sleep(2)

@@ -1,6 +1,6 @@
-"""MS4220 + MiroMax 经同一 WiFi 串口服务器（不同 @地址）。
+"""MS4220 + MiroMax over the same WiFi serial server (different @addresses).
 
-改 ``HOST`` / 地址后整文件运行。MS4220 串口直连见 ``rs485.py``。
+Edit ``HOST`` / addresses then run the whole file. For MS4220 on RS485 direct, see ``rs485.py``.
 """
 
 from wlkatapython import MS4220, MiroMax, Wifi
@@ -10,7 +10,7 @@ from wlkatapython import MS4220, MiroMax, Wifi
 HOST = "172.16.30.54"
 TCP_PORT = 7676
 
-# 两个 Wifi() 仍共享同一 host:port（内部引用计数）
+# two Wifi() instances still share the same host:port (refcount)
 arm = MiroMax(transport=Wifi(timeout=10.0), wait_idle=True, debug=True)
 motor = MS4220(transport=Wifi(timeout=10.0), wait_idle=True, debug=True)
 
@@ -31,4 +31,4 @@ try:
     motor.move_position(1, -100, speed=50)
 finally:
     arm.close()
-    motor.close()  # 最后一次 close 才断开 TCP
+    motor.close()  # TCP drops only on the last close

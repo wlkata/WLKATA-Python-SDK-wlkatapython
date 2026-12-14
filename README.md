@@ -1,6 +1,6 @@
 # wlkatapython
 
-[中文](README_CN.md)
+[Chinese](README_CN.md)
 
 ---
 

@@ -1,6 +1,6 @@
-"""MiroMax + UART 公开 API 走查。
+"""MiroMax + UART public API walkthrough.
 
-改 ``PORT`` 后整文件运行。默认波特率 115200。
+Edit ``PORT`` then run the whole file. Default baud 115200.
 """
 
 from wlkatapython import MiroMax, Uart

@@ -1,12 +1,12 @@
 # Examples
 
-按**设备**分子目录，目录内再按**通讯方式**分文件。改各文件顶部的 `PORT` / `HOST` / `ADDRESS` 后整文件运行。
+Examples are grouped **by device**, then **by transport**. Edit `PORT` / `HOST` / `ADDRESS` at the top of each file and run the whole script.
 
-默认：UART `115200`，RS485 `38400`，WiFi TCP `7676`。
+Defaults: UART `115200`, RS485 `38400`, WiFi TCP `7676`.
 
-## 目录
+## Layout
 
-| 设备 | 通讯 | 文件 |
+| Device | Transport | File |
 |------|------|------|
 | **Mirobot** | UART | [`mirobot/uart.py`](mirobot/uart.py) |
 | | RS485 | [`mirobot/rs485.py`](mirobot/rs485.py) |
@@ -19,13 +19,13 @@
 | **Harobot** | UART | [`harobot/uart.py`](harobot/uart.py) |
 | | RS485 | [`harobot/rs485.py`](harobot/rs485.py) |
 | **MS4220** | RS485 | [`ms4220/rs485.py`](ms4220/rs485.py) |
-| | WiFi 网关（与臂共 TCP） | [`ms4220/wifi_gateway.py`](ms4220/wifi_gateway.py) |
+| | WiFi gateway (shared TCP with arm) | [`ms4220/wifi_gateway.py`](ms4220/wifi_gateway.py) |
 | **GUI** | — | [`gui_launch.py`](gui_launch.py) |
 
-## 说明
+## Notes
 
-- Mirobot / MT4 / E4 / Harobot：对用户仅 **UART / RS485**（无 WiFi / BLE 示例）。
-- MiroMax：UART / RS485 / WiFi / BLE 均可。
-- 无对应硬件的段（GPIO、离线文件、快换、第 7 轴等）可先注释。
-- 绝对坐标按现场工作空间修改后再跑。
-- 需要时取消文件内 `.scan()` 注释自动找口 / 主机。
+- Mirobot / MT4 / E4 / Harobot: **UART / RS485 only** for end users (no WiFi / BLE examples).
+- MiroMax: UART / RS485 / WiFi / BLE are all supported.
+- Comment out sections that need hardware you do not have (GPIO, offline files, tool changer, 7th axis, etc.).
+- Adjust absolute coordinates to your workspace before running.
+- Uncomment `.scan()` in a file when you want auto port / host discovery.

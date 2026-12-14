@@ -1,8 +1,8 @@
-"""Mirobot + RS485 公开 API 走查（单机）。
+"""Mirobot + RS485 public API walkthrough (single device).
 
-改 ``PORT`` / ``ADDRESS`` 后整文件运行。默认波特率 38400。
-``Rs485.scan()`` 按 VID ``1A86`` / PID ``7523`` 找口。
-同口第二台见文末注释。
+Edit ``PORT`` / ``ADDRESS`` then run the whole file. Default baud 38400.
+``Rs485.scan()`` looks for VID ``1A86`` / PID ``7523``.
+See the commented block at the end for a second device on the same port.
 """
 
 from wlkatapython import Mirobot, Rs485
@@ -18,13 +18,13 @@ try:
     # connect(port, address, baudrate=38400, timeout=None, device=None)
     arm.connect(PORT, ADDRESS)
 
-    # --- 系统 / 回零
+    # --- system / homing
     # arm.restart()
     arm.homing(mode=8)
     arm.zero()
     arm.speed(50)
 
-    # --- 运动（坐标按现场改）
+    # --- motion (adjust coordinates for your cell)
     arm.write_coordinate(0, 0, x=200, y=0, z=150, a=0, b=0, c=0)
     arm.write_coordinate(1, 1, z=-10)
     arm.write_angle(0, joint1=0, joint2=0, joint3=0, joint4=0, joint5=0, joint6=0)
@@ -32,17 +32,17 @@ try:
     arm.write_delay(1)
     # arm.cancel()
 
-    # --- 末端
+    # --- end effector
     arm.gripper(1)
     arm.gripper(0)
     arm.pump(1)
     arm.pump(0)
     arm.pwm_write(500)
 
-    # --- 离线文件
+    # --- offline files
     # arm.run_file("test12", num=False)
 
-    # --- 状态
+    # --- status
     print("state:", arm.get_state())  # o103
     print("status:", arm.get_status())  # ?
     print("angle1:", arm.get_angle(1))
@@ -51,7 +51,7 @@ try:
     print("mode:", arm.get_mode())
     # print("version:", arm.version())
 
-    # --- 辅助
+    # --- helpers
     arm.set_wait_idle(True)
     arm.set_debug(True)
     arm.send_msg("?")
@@ -59,13 +59,13 @@ try:
     arm.settle(0.5)
     # arm.set_address(3)
 
-    # --- GPIO（多功能控制器）
+    # --- GPIO (multi-function controller)
     # arm.gpio_init()
     # arm.gpio_mode_write("D1", 1)
 finally:
     arm.close()
 
-# --- 同口第二台（可选）
+# --- second device on same port (optional)
 # arm2 = Mirobot(transport=Rs485(), wait_idle=True, debug=True)
 # try:
 #     arm.connect(PORT, 1)

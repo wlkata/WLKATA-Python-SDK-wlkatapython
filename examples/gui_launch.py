@@ -1,7 +1,7 @@
-"""简易上位机：不便装 WlkataStudio 时点动调试（跨机型）。
+"""Simple GUI jog/debug host when WlkataStudio is inconvenient (cross-model).
 
-顶栏 Link：Serial（UART/RS485）/ WiFi / Bluetooth。
-Mirobot / MT4 / E4 / Harobot 用 Serial；WiFi / BLE 面向 MiroMax。
+Top bar Link: Serial (UART/RS485) / WiFi / Bluetooth.
+Mirobot / MT4 / E4 / Harobot use Serial; WiFi / BLE target MiroMax.
 """
 
 from wlkatapython import RobotGui, launch_gui
@@ -12,5 +12,5 @@ launch_gui("Mirobot")
 # launch_gui("E4")
 # launch_gui("Harobot")
 
-# 等价：
+# equivalent:
 # RobotGui(model_name="Mirobot").run()

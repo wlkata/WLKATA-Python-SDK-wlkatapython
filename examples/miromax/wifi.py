@@ -1,7 +1,7 @@
-"""MiroMax + WiFi TCP 公开 API 走查。
+"""MiroMax + WiFi TCP public API walkthrough.
 
-改 ``HOST`` 后整文件运行。默认 TCP ``7676``。
-``Wifi.scan()`` 探测局域网内 7676 可连主机。
+Edit ``HOST`` then run the whole file. Default TCP ``7676``.
+``Wifi.scan()`` probes LAN hosts that accept TCP 7676.
 """
 
 from wlkatapython import MiroMax, Wifi
@@ -13,7 +13,7 @@ HOST = "172.16.30.48"
 arm = MiroMax(transport=Wifi(timeout=10.0), wait_idle=True, debug=True)
 
 try:
-    # connect(host, port=7676, address=-1) — 先 TCP 端口，再总线地址
+    # connect(host, port=7676, address=-1) — TCP port first, then bus address
     arm.connect(HOST)
     # arm.connect(HOST, 7676, 1)
     # arm.connect(f"{HOST}:7676", address=1)

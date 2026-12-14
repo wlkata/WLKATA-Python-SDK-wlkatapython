@@ -435,8 +435,7 @@ class RobotGui:
         self.root.mainloop()
 
     def _build_connect_bar(self):
-        """Top bar: connect params | status | language (separated from ops).
-        """
+        """Top bar: connect params | status | language (separated from ops)."""
         bar = ttk.Frame(self.root, padding=(8, 6, 8, 4))
         bar.pack(fill="x")
 
@@ -494,7 +493,7 @@ class RobotGui:
         self._ui["connect"] = self.connect_btn
         self._apply_link_ui()
 
-        # Language button on the far right
+        # Language toggle on the far right
         lang_btn = ttk.Button(
             bar, text=self._t("lang"), width=5, command=self._toggle_lang
         )

@@ -1,6 +1,6 @@
-"""MT4 / E4 + RS485 公开 API 走查（四轴）。
+"""MT4 / E4 + RS485 public API walkthrough (4-axis).
 
-改 ``PORT`` / ``ADDRESS``；需要 MT4 时把构造改成 ``MT4(...)``。默认波特率 38400。
+Edit ``PORT`` / ``ADDRESS``; use ``MT4(...)`` instead if you need MT4. Default baud 38400.
 """
 
 from wlkatapython import E4, MT4, Rs485
