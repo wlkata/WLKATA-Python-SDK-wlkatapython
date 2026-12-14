@@ -104,7 +104,7 @@ When `wait_idle=False`, motion APIs return right after `send_msg` (except paths 
 | `connect(conn, *args, **kwargs)` | Connect via injected transport |
 | `close()` | Close transport |
 | `send_msg(string)` | Send G-code (RS485 adds @address) |
-| `wait_ok` / `wait_until_idle` / `wait_ok_and_idle` | Protocol waits (`homing` on Mirobot/MT4/E4 skips `ok`) |
+| `wait_ok` / `wait_until_idle` / `wait_ok_and_idle` | Protocol waits (Mirobot/MT4/E4 motion temporarily skips `ok`) |
 | `set_debug` / `set_wait_idle` / `set_address` | Runtime options |
 | `get_status` / `get_state` | Status query |
 
@@ -285,15 +285,17 @@ See `examples/` and `examples/README.md` for full samples.
 
 ## Changelog (1.0.0)
 
-- First stable major release (formerly 0.1.3)
+- Stable major release over **0.1.3**, including protocol/wait and transport bug fixes
 - Transport injection: `Uart` / `Rs485` / `Wifi` / `Bluetooth` (alias `BLE`)
+- Shared-bus transaction locks; WiFi/BLE/RS485 hardening (half-line, dead socket, etc.)
 - Defaults: RS485 baud `38400`, WiFi TCP `7676`, BLE GATT FFE1
 - Device scan: `Uart.scan` / `Rs485.scan` / `Wifi.scan` / `BLE.scan`
 - MiroMax pneumatic trio, electric gripper, auto tool-changer, Hold:0 cancel flow
 - Typed exceptions: `WaitTimeoutError` (alias `TimeoutError`), `StatusError`, …
 - Unified `launch_gui`
-- Mirobot / MT4 / E4: motion APIs wait for `ok` then Idle; only `homing` skips `ok` and polls status
+- Mirobot / MT4 / E4: motion temporarily **skips `wait_ok`**, polls Idle via `o103` (restart/GPIO still use `wait_ok`)
 - Mirobot / MT4 / E4 / Harobot: UART/RS485 only for users; status numerics parsed as float
+- Examples reorganized by device + transport; pytest suite and CI
 
 ## Contact
 

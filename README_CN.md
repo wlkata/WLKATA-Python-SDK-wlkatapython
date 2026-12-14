@@ -393,15 +393,17 @@ motor.close()
 
 ## 版本更新（1.0.0）
 
-- 首个稳定主版本（由 0.1.3 升为 1.0.0）
+- 相对 **0.1.3** 的稳定主版本，含协议等待与传输层等 bug 修复
 - transport 注入：`Uart` / `Rs485` / `Wifi` / `Bluetooth`（别名 `BLE`）
+- 共享总线事务锁；WiFi/BLE/RS485 加固（半行缓冲、死连接等）
 - 默认：RS485 波特率 `38400`，WiFi TCP `7676`，BLE 特征默认 FFE1
 - `Uart.scan` / `Rs485.scan` / `Wifi.scan` / `BLE.scan` 自动发现设备
 - MiroMax：气动三函数、电动夹爪、自动快换、`cancel`（Hold:0 流程）
 - 类型化异常：`WaitTimeoutError`（别名 `TimeoutError`）/ `StatusError` / `TransportError` 等
 - 统一 GUI：`launch_gui("Mirobot")`
-- Mirobot / MT4 / E4：运动类指令先等 `ok` 再查 Idle；仅 `homing` 不等 `ok`、直接查状态
+- Mirobot / MT4 / E4：运动类指令**暂不等 `ok`**，用 `o103` 查 Idle（`restart` / GPIO 仍 `wait_ok`）
 - Mirobot / MT4 / E4 / Harobot：对用户仅 UART/RS485；状态数值解析为 float
+- 示例按设备+通讯重组；增加 pytest 与 CI
 
 ## 联系方式
 
